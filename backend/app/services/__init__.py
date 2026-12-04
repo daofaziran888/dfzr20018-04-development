@@ -11,6 +11,7 @@ from app.services.irrigation import IrrigationService
 from app.services.growth import GrowthService
 from app.services.harvest import HarvestService
 from app.services.processing import ProcessingService
+from app.services.material_voucher import MaterialVoucherService
 from app.services.quality_test import QualityTestService
 from app.services.warehouse import WarehouseService
 from app.services.trace_code import TraceCodeService
@@ -31,6 +32,7 @@ SERVICES: dict[str, BaseModuleService] = {
     "growth": GrowthService(),
     "harvest": HarvestService(),
     "processing": ProcessingService(),
+    "material_voucher": MaterialVoucherService(),
     "quality_test": QualityTestService(),
     "warehouse": WarehouseService(),
     "trace_code": TraceCodeService(),

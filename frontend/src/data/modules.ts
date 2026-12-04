@@ -111,6 +111,18 @@ export const MODULES: ModuleMeta[] = [
     metrics: ["加工记录总数", "待确认加工", "已确认加工"],
   },
   {
+    key: "material_voucher",
+    name: "鲜料投料凭单",
+    entity: "鲜料投料凭单",
+    desc: "加工班组在鲜料领料看板领取投料，凭单分别留存已用与未交接公斤；每笔投料回到原采收编号。",
+    fields: ["凭单编号", "加工班组", "关联采收批次", "关联加工批次", "领取公斤", "已用公斤", "未交接公斤", "状态", "领取时间", "负责人", "备注说明"],
+    statuses: ["待交接", "部分已投", "已结清"],
+    actions: [],
+    hold: null,
+    actionTargets: {},
+    metrics: ["投料凭单总数", "待交接凭单", "已结清凭单"],
+  },
+  {
     key: "quality_test",
     name: "质量检测",
     entity: "检测报告",

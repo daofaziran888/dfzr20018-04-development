@@ -1,9 +1,14 @@
-"""采收记录领域服务：校验地块已确认后才允许采收，校验种源存在。"""
+"""采收记录领域服务：校验地块已确认后才允许采收，校验种源存在。
+
+撤回记录与鲜料投料凭单联动：仍有未交接鲜料时不允许撤回，避免可分配余量悬空；
+复磅更正入口在 material_voucher 服务，保留每次更正的审计轨迹。
+"""
 from __future__ import annotations
 
 from typing import Any
 
 from app.services.base import BaseModuleService
+from app.services.material_voucher import VOUCHER_MODULE, to_kg
 from app.store import store
 
 
@@ -28,6 +33,9 @@ class HarvestService(BaseModuleService):
                 errors.append(f"地块编号 {plot_id} 不存在")
             elif plot.get("status") != "已确认":
                 errors.append(f"地块 {plot_id} 状态为 {plot.get('status')}，需先确认地块")
+        weight = to_kg(values.get("鲜重公斤"))
+        if values.get("鲜重公斤") not in (None, "") and weight <= 0:
+            errors.append("鲜重公斤必须大于 0")
         return errors
 
     def _validate_action(self, entry: dict[str, Any], action: str) -> str | None:
@@ -37,4 +45,16 @@ class HarvestService(BaseModuleService):
                 plot = store.find_by_field("plot", "登记编号", plot_id)
                 if plot and plot.get("status") != "已确认":
                     return f"地块 {plot_id} 状态为 {plot.get('status')}，无法{action}"
+        if action == "撤回记录":
+            open_vouchers = [
+                v for v in store.rows(VOUCHER_MODULE)
+                if v.get("关联采收批次") == entry.get("登记编号")
+                and to_kg(v.get("未交接公斤")) > 0
+            ]
+            if open_vouchers:
+                return (
+                    f"采收 {entry.get('登记编号')} 还有 "
+                    f"{round(sum(to_kg(v.get('未交接公斤')) for v in open_vouchers), 3)} "
+                    "公斤鲜料未交接，请班组先归还或完成投料后再撤回"
+                )
         return None

@@ -20,6 +20,7 @@ _DEPENDENCY_CHAIN: dict[str, list[str]] = {
     "irrigation": ["plot"],
     "growth": ["plot"],
     "harvest": ["plot", "seed_source"],
+    "material_voucher": ["harvest", "processing"],
     "processing": ["harvest", "plot"],
     "quality_test": ["harvest", "processing", "plot"],
     "warehouse": ["quality_test", "harvest", "processing"],

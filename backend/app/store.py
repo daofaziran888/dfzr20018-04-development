@@ -22,6 +22,7 @@ _CROSS_REFS: dict[str, dict[str, str]] = {
     "growth": {"关联地块": "plot"},
     "harvest": {"关联地块": "plot", "种源编号": "seed_source"},
     "processing": {"关联采收批次": "harvest"},
+    "material_voucher": {"关联采收批次": "harvest", "关联加工批次": "processing"},
     "quality_test": {"关联采收批次": "harvest", "关联加工批次": "processing"},
     "warehouse": {"关联检测报告": "quality_test"},
     "trace_code": {"关联仓储批次": "warehouse", "关联检测报告": "quality_test"},
@@ -57,12 +58,36 @@ class Store:
         with closing(self.connect()) as db, db:
             db.execute("BEGIN IMMEDIATE")
             records = self.read(db, module)
-            token = self.active.set((db, module, records))
+            token = self.active.set((db, {module: records}))
             try:
                 yield
                 db.execute(
                     "UPDATE modules SET records=? WHERE name=?",
                     (json.dumps(records, ensure_ascii=False), module),
+                )
+            finally:
+                self.active.reset(token)
+
+    @contextmanager
+    def edit_many(self, *modules):
+        """跨模块写事务：一次 BEGIN IMMEDIATE 内同时修改多个模块，全部成功才提交。
+
+        投料/归还/复磅需要在同一事务里改写采收、凭单和加工记录，
+        避免出现凭单已核销但加工草稿未入账的中间态。
+        """
+        ordered = tuple(dict.fromkeys(modules))
+        with closing(self.connect()) as db, db:
+            db.execute("BEGIN IMMEDIATE")
+            snapshots = {module: self.read(db, module) for module in ordered}
+            token = self.active.set((db, snapshots))
+            try:
+                yield snapshots
+                db.executemany(
+                    "UPDATE modules SET records=? WHERE name=?",
+                    [
+                        (json.dumps(snapshots[module], ensure_ascii=False), module)
+                        for module in ordered
+                    ],
                 )
             finally:
                 self.active.reset(token)
@@ -80,8 +105,10 @@ class Store:
     def rows(self, module):
         active = self.active.get()
         if active:
-            db, current, records = active
-            return records if module == current else self.read(db, module)
+            db, snapshots = active
+            if module in snapshots:
+                return snapshots[module]
+            return self.read(db, module)
         with closing(self.connect()) as db:
             return self.read(db, module)
 
